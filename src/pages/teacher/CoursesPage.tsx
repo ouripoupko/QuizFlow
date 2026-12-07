@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/lib/supabase";
 import { t } from "@/i18n";
+import { confirm } from "@/components/confirm";
 import { useAuthStore } from "@/store/authStore";
 import type { Course } from "@/types/domain";
 import styles from "./CoursesPage.module.scss";
@@ -91,8 +92,8 @@ export function CoursesPage() {
               <button
                 type="button"
                 className="btn"
-                onClick={() => {
-                  if (window.confirm(t.courses.deleteConfirm)) {
+                onClick={async () => {
+                  if (await confirm(t.courses.deleteConfirm)) {
                     remove.mutate(course.id);
                   }
                 }}

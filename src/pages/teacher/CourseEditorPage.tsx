@@ -41,8 +41,13 @@ export function CourseEditorPage() {
     enabled: !!courseId,
   });
 
+  // Copy the server values into the inputs once per course, not on every
+  // refetch: a refetch landing mid-typing (e.g. after an auto-save) holds an
+  // older value and would wipe the newest keys.
+  const loadedCourseId = useRef<string | null>(null);
   useEffect(() => {
-    if (course) {
+    if (course && loadedCourseId.current !== course.id) {
+      loadedCourseId.current = course.id;
       setTitle(course.title);
       setDescription(course.description);
     }
@@ -83,10 +88,15 @@ export function CourseEditorPage() {
   const addableQuizzes = myQuizzes.filter((q) => !inCourseIds.has(q.id));
 
   // ── Auto-save title/description ───────────────────────────────────────────
+  // Fields changed within one debounce window are merged, so all are saved.
+  const pendingPatch = useRef<Partial<Pick<Course, "title" | "description">>>({});
   function scheduleSave(patch: Partial<Pick<Course, "title" | "description">>) {
     if (saveTimer.current) clearTimeout(saveTimer.current);
+    pendingPatch.current = { ...pendingPatch.current, ...patch };
     setSaveState("saving");
     saveTimer.current = setTimeout(async () => {
+      const patch = pendingPatch.current;
+      pendingPatch.current = {};
       const { error } = await supabase
         .from("courses")
         .update(patch)

@@ -4,7 +4,7 @@ import { FunctionsHttpError } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
 import { activeLocale, t } from "@/i18n";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
-import { DirectionalTextarea } from "@/components/DirectionalTextarea";
+import { RichTextEditor, RichTextView } from "@/components/richText";
 import { AnswerImageThumb } from "@/components/AnswerImageThumb";
 import { AnswerImageAttach } from "@/features/student/AnswerImageAttach";
 import { useAuthStore } from "@/store/authStore";
@@ -33,7 +33,14 @@ interface Attempt {
 // on a question without parts (part ids and question ids never collide).
 type AttemptsByStep = Record<string, Attempt[]>;
 type ImagesByQuestion = Record<string, string[]>;
-type PartsByQuestion = Record<string, QuestionPart[]>;
+// Only what the student's screen needs: never the answer key (correct
+// answers, their images) or the teacher's grading instructions — grading
+// reads those server-side.
+const STUDENT_QUESTION_COLUMNS = "id, quiz_id, position, prompt, allow_answer_image";
+const STUDENT_PART_COLUMNS = "id, question_id, position, prompt, allow_answer_image";
+type StudentQuestion = Pick<Question, "id" | "quiz_id" | "position" | "prompt" | "allow_answer_image">;
+type StudentPart = Pick<QuestionPart, "id" | "question_id" | "position" | "prompt" | "allow_answer_image">;
+type PartsByQuestion = Record<string, StudentPart[]>;
 
 function stepKey(questionId: string, partId: string | null | undefined): string {
   return partId ?? questionId;
@@ -71,11 +78,11 @@ async function loadPartsByQuestion(questionIds: string[]): Promise<PartsByQuesti
   if (questionIds.length === 0) return {};
   const { data } = await supabase
     .from("question_parts")
-    .select("*")
+    .select(STUDENT_PART_COLUMNS)
     .in("question_id", questionIds)
     .order("position", { ascending: true });
   const byQuestion: PartsByQuestion = {};
-  for (const part of (data ?? []) as QuestionPart[]) {
+  for (const part of (data ?? []) as StudentPart[]) {
     (byQuestion[part.question_id] ??= []).push(part);
   }
   return byQuestion;
@@ -116,7 +123,7 @@ export function QuizRuntimePage() {
   const [loading, setLoading] = useState(true);
   const [quizTitle, setQuizTitle] = useState("");
   const [flowMode, setFlowMode] = useState<FlowMode>("infinite_attempts");
-  const [questions, setQuestions] = useState<Question[]>([]);
+  const [questions, setQuestions] = useState<StudentQuestion[]>([]);
   const [partsByQuestion, setPartsByQuestion] = useState<PartsByQuestion>({});
   const [participantId, setParticipantId] = useState<string | null>(null);
 
@@ -177,10 +184,10 @@ export function QuizRuntimePage() {
 
       const { data: qs } = await supabase
         .from("questions")
-        .select("id, quiz_id, position, prompt, correct_answer, grading_instructions, allow_answer_image, created_at, updated_at")
+        .select(STUDENT_QUESTION_COLUMNS)
         .eq("quiz_id", session.quiz_id)
         .order("position");
-      const qList = (qs ?? []) as Question[];
+      const qList = (qs ?? []) as StudentQuestion[];
       setQuestions(qList);
       void loadImagesByQuestion(qList.map((q) => q.id)).then(setImagesByQuestion);
       // Awaited (unlike images): which step is on screen depends on it.
@@ -592,7 +599,7 @@ export function QuizRuntimePage() {
       ) : (
         <>
           <div className={styles.questionBox}>
-            <pre className={styles.prompt}>{question?.prompt}</pre>
+            <RichTextView className={styles.prompt} value={question?.prompt ?? ""} />
             {question && (imagesByQuestion[question.id]?.length ?? 0) > 0 && (
               <div className={styles.questionImages}>
                 {imagesByQuestion[question.id].map((url, idx) => (
@@ -613,11 +620,11 @@ export function QuizRuntimePage() {
             return (
               <div key={part.id} className={styles.pastBox}>
                 <p className={styles.partLabel}>{t.studentRuntime.partN} {part.position + 1}</p>
-                <pre className={styles.partPrompt}>{part.prompt}</pre>
+                <RichTextView className={styles.partPrompt} value={part.prompt} />
                 {done ? (
                   <>
                     <p className={styles.answerLabel}>{t.studentRuntime.yourAnswerLabel}</p>
-                    {done.answerText && <pre className={styles.answerText}>{done.answerText}</pre>}
+                    {done.answerText && <RichTextView className={styles.answerText} value={done.answerText} />}
                     {done.imagePath && (
                       <AnswerImageThumb path={done.imagePath} alt={t.studentRuntime.answerImageAlt} />
                     )}
@@ -638,7 +645,7 @@ export function QuizRuntimePage() {
           {activePart && (
             <div className={styles.questionBox}>
               <p className={styles.partLabel}>{t.studentRuntime.partN} {currentPart + 1}</p>
-              <pre className={styles.prompt}>{activePart.prompt}</pre>
+              <RichTextView className={styles.prompt} value={activePart.prompt} />
             </div>
           )}
 
@@ -648,7 +655,7 @@ export function QuizRuntimePage() {
               {latest ? (
                 <>
                   <p className={styles.answerLabel}>{t.studentRuntime.yourAnswerLabel}</p>
-                  {latest.answerText && <pre className={styles.answerText}>{latest.answerText}</pre>}
+                  {latest.answerText && <RichTextView className={styles.answerText} value={latest.answerText} />}
                   {latest.imagePath && (
                     <AnswerImageThumb path={latest.imagePath} alt={t.studentRuntime.answerImageAlt} />
                   )}
@@ -687,11 +694,10 @@ export function QuizRuntimePage() {
               {latest?.decision === "fail" && (
                 <p className={styles.retryHint}>{t.studentRuntime.tryAgain}</p>
               )}
-              <DirectionalTextarea
+              <RichTextEditor
                 className={styles.answerInput}
                 placeholder={t.studentRuntime.answerPlaceholder}
                 value={answerText}
-                rows={6}
                 disabled={grading}
                 onChange={setAnswerText}
               />

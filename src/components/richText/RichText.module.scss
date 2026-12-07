@@ -1,0 +1,194 @@
+.wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.disabled {
+  opacity: 0.7;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.group {
+  display: flex;
+  gap: 2px;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 28px;
+  block-size: 28px;
+  padding: 0 var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+  line-height: 1;
+  cursor: pointer;
+  // Glyphs like "1≡" and "√x" read left to right in any UI language.
+  direction: ltr;
+
+  &:hover:not(:disabled) {
+    border-color: var(--color-primary);
+    color: var(--color-primary);
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+}
+
+.btnActive {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: #fff;
+
+  &:hover:not(:disabled) {
+    color: #fff;
+  }
+}
+
+.mono {
+  font-family: ui-monospace, monospace;
+}
+
+.math {
+  font-family: "Times New Roman", serif;
+  font-size: 0.95rem;
+}
+
+// The document area (editor and read-only view); the page's own class (e.g.
+// .answerInput) adds the box look.
+.content {
+  overflow-wrap: anywhere;
+
+  &:not(.view) {
+    // Pages size the box with --rich-text-min-height (e.g. a short part prompt).
+    min-block-size: var(--rich-text-min-height, 9rem);
+  }
+
+  > * + * {
+    margin-block-start: 0.5em;
+  }
+
+  p,
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6,
+  li {
+    margin: 0;
+    // Each block aligns to its own (first-letter) direction.
+    text-align: start;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-size: 1.1em;
+    font-weight: 700;
+  }
+
+  ul,
+  ol {
+    margin: 0;
+    padding-inline-start: 1.5em;
+  }
+
+  blockquote {
+    margin: 0;
+    padding-inline-start: var(--space-3);
+    border-inline-start: 3px solid var(--color-border);
+    color: var(--color-text-muted);
+  }
+
+  code {
+    font-family: ui-monospace, monospace;
+    font-size: 0.9em;
+    padding: 0 0.2em;
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+  }
+
+  pre {
+    margin: 0;
+    padding: var(--space-2);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    overflow-x: auto;
+
+    code {
+      padding: 0;
+      background: none;
+    }
+  }
+
+  p:global(.is-editor-empty):first-child::before {
+    content: attr(data-placeholder);
+    float: inline-start;
+    block-size: 0;
+    color: var(--color-text-muted);
+    pointer-events: none;
+  }
+
+  :global(.rich-math) {
+    display: inline-block;
+    vertical-align: middle;
+    margin-inline: 2px;
+  }
+
+  :global(.rich-math--block) {
+    display: block;
+    margin-inline: 0;
+    text-align: center;
+  }
+
+  :global(math-field) {
+    min-inline-size: 2.5em;
+    padding: 0 4px;
+    border: 1px dashed var(--color-border);
+    border-radius: var(--radius-sm);
+    font-size: 1.05em;
+    background: transparent;
+
+    &:focus-within {
+      border-style: solid;
+      border-color: var(--color-primary);
+    }
+
+    // MathLive's menus are popovers, which the browser pins to every edge of
+    // the window (`inset: 0`); MathLive then sets only `left`. In an RTL page
+    // the browser resolves that conflict in favour of `right`, so every menu
+    // and submenu sticks to the right edge, on top of each other. Releasing
+    // the right edge lets MathLive's own placement (next to the menu button,
+    // submenus beside their item) take effect.
+    &::part(ui-menu-container) {
+      right: auto;
+    }
+  }
+}
+
+// Read-only: equations look like part of the text, with no field chrome.
+.view {
+  outline: none;
+
+  :global(math-field) {
+    border-color: transparent;
+    min-inline-size: 0;
+
+    &::part(virtual-keyboard-toggle),
+    &::part(menu-toggle) {
+      display: none;
+    }
+  }
+}

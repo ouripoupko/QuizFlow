@@ -118,28 +118,6 @@
   font-size: 0.8rem;
 }
 
-.modeBtns {
-  display: flex;
-  gap: 2px;
-  margin-inline-start: auto;
-}
-
-.modeBtn {
-  padding: 2px var(--space-2);
-  font-size: 0.78rem;
-  border: 1px solid var(--color-border);
-  background: var(--color-surface);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  color: var(--color-text-muted);
-}
-
-.modeBtnActive {
-  background: var(--color-primary);
-  border-color: var(--color-primary);
-  color: #fff;
-}
-
 .textarea {
   padding: var(--space-3);
   border: 1px solid var(--color-border);
@@ -162,20 +140,15 @@
   }
 }
 
-.code {
-  font-family: "Consolas", "Courier New", monospace;
-  white-space: pre;
-  direction: ltr;
-  text-align: start;
-}
-
 .answerRow {
   display: flex;
   gap: var(--space-3);
   align-items: flex-start;
 
-  .textarea {
+  // The rich-text editor's wrapper (toolbar + box) takes the free width.
+  > :first-child {
     flex: 1;
+    min-inline-size: 0;
   }
 
   button {
@@ -250,4 +223,17 @@
   input {
     margin: 0;
   }
+}
+
+// Starting heights of the rich-text boxes (they grow with their content).
+.richPrompt {
+  --rich-text-min-height: 6rem;
+}
+
+.richAnswer {
+  --rich-text-min-height: 4.5rem;
+}
+
+.richPart {
+  --rich-text-min-height: 3rem;
 }

@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 import { supabase } from "@/lib/supabase";
 import { t } from "@/i18n";
+import { confirm } from "@/components/confirm";
 import type { FlowMode, Question, Quiz } from "@/types/domain";
 import { UNSORTED_TOPIC_ID } from "@/types/domain";
 import { QuestionEditor } from "@/features/quiz/QuestionEditor";
@@ -60,8 +61,13 @@ export function QuizEditorPage() {
   const [description, setDescription] = useState("");
   const [flowMode, setFlowMode] = useState<FlowMode>("infinite_attempts");
 
+  // Copy the server values into the inputs once per quiz, not on every
+  // refetch: a refetch that lands while the teacher is typing (e.g. the one
+  // after an auto-save) holds an older value and would wipe the newest keys.
+  const loadedQuizId = useRef<string | null>(null);
   useEffect(() => {
-    if (quiz) {
+    if (quiz && loadedQuizId.current !== quiz.id) {
+      loadedQuizId.current = quiz.id;
       setTitle(quiz.title);
       setDescription(quiz.description);
       setFlowMode(quiz.flow_mode);
@@ -69,10 +75,16 @@ export function QuizEditorPage() {
   }, [quiz]);
 
   // ── Auto-save quiz metadata ──────────────────────────────────────────────
+  // Edits are debounced; fields changed within one debounce window are merged
+  // so that, e.g., a title edit followed quickly by a description edit saves both.
+  const pendingPatch = useRef<Partial<Pick<Quiz, "title" | "description" | "flow_mode">>>({});
   function scheduleMetaSave(patch: Partial<Pick<Quiz, "title" | "description" | "flow_mode">>) {
     if (saveTimer.current) clearTimeout(saveTimer.current);
+    pendingPatch.current = { ...pendingPatch.current, ...patch };
     setSaveState("saving");
     saveTimer.current = setTimeout(async () => {
+      const patch = pendingPatch.current;
+      pendingPatch.current = {};
       const { error } = await supabase
         .from("quizzes")
         .update(patch)
@@ -103,7 +115,7 @@ export function QuizEditorPage() {
           .eq("status", "active");
 
         if (active && active.length > 0) {
-          if (!window.confirm(t.quizEditor.unpublishActiveSessionConfirm)) return;
+          if (!(await confirm(t.quizEditor.unpublishActiveSessionConfirm))) return;
           const { error: endErr } = await supabase
             .from("quiz_sessions")
             .update({ status: "ended", ended_at: new Date().toISOString() })

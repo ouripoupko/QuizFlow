@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase";
 import { t } from "@/i18n";
-import { DirectionalTextarea } from "@/components/DirectionalTextarea";
+import { confirm } from "@/components/confirm";
+import { RichTextEditor } from "@/components/richText";
+import { plainPreview } from "@/components/richText/plainPreview";
 import type { Question, QuestionPart } from "@/types/domain";
 import { GradingInstructionEditor } from "./GradingInstructionEditor";
 import { ImageUploader } from "./ImageUploader";
@@ -79,7 +81,6 @@ export function QuestionEditor({
   onDirtyChange,
 }: Props) {
   const qc = useQueryClient();
-  const [codeMode, setCodeMode] = useState(false);
   const [prompt, setPrompt] = useState(question.prompt);
   const [correctAnswer, setCorrectAnswer] = useState(question.correct_answer ?? "");
   const [grading, setGrading] = useState(question.grading_instructions);
@@ -268,10 +269,10 @@ export function QuestionEditor({
     }
   }
 
-  function deletePart(key: string) {
+  async function deletePart(key: string) {
     const part = parts.find((p) => p.key === key);
     // A saved part may already have student answers (cascade-deleted on save).
-    if (part?.id && !window.confirm(t.questionEditor.deletePartConfirm)) return;
+    if (part?.id && !(await confirm(t.questionEditor.deletePartConfirm))) return;
     setParts((prev) => prev.filter((p) => p.key !== key));
   }
 
@@ -284,7 +285,7 @@ export function QuestionEditor({
     });
   }
 
-  const promptPreview = prompt.length > 80 ? prompt.slice(0, 80) + "…" : prompt || "…";
+  const promptPreview = plainPreview(prompt) || "…";
   const canSave = !!prompt.trim() && parts.every((p) => p.prompt.trim());
 
   return (
@@ -327,8 +328,8 @@ export function QuestionEditor({
           <button
             type="button"
             className={styles.deleteBtn}
-            onClick={() => {
-              if (window.confirm(t.questionEditor.deleteQuestionConfirm)) remove.mutate();
+            onClick={async () => {
+              if (await confirm(t.questionEditor.deleteQuestionConfirm)) remove.mutate();
             }}
           >
             {t.questionEditor.deleteQuestion}
@@ -342,27 +343,10 @@ export function QuestionEditor({
           {/* Prompt (the shared scenario once there are parts) */}
           <label className={styles.fieldLabel}>
             {hasParts ? t.questionEditor.scenarioLabel : t.questionEditor.promptLabel}
-            <div className={styles.modeBtns}>
-              <button
-                type="button"
-                className={`${styles.modeBtn} ${!codeMode ? styles.modeBtnActive : ""}`}
-                onClick={() => setCodeMode(false)}
-              >
-                {t.questionEditor.textMode}
-              </button>
-              <button
-                type="button"
-                className={`${styles.modeBtn} ${codeMode ? styles.modeBtnActive : ""}`}
-                onClick={() => setCodeMode(true)}
-              >
-                {t.questionEditor.codeMode}
-              </button>
-            </div>
           </label>
-          <DirectionalTextarea
-            className={`${styles.textarea} ${codeMode ? styles.code : ""}`}
+          <RichTextEditor
+            className={`${styles.textarea} ${styles.richPrompt}`}
             value={prompt}
-            rows={4}
             placeholder={t.questionEditor.promptPlaceholder}
             disabled={locked}
             onChange={setPrompt}
@@ -380,13 +364,12 @@ export function QuestionEditor({
                 <span className={styles.optional}>{t.questionEditor.correctAnswerOptional}</span>
               </label>
               <div className={styles.answerRow}>
-                <textarea
-                  className={styles.textarea}
+                <RichTextEditor
+                  className={`${styles.textarea} ${styles.richAnswer}`}
                   value={correctAnswer}
-                  rows={3}
                   placeholder={t.questionEditor.correctAnswerPlaceholder}
                   disabled={locked}
-                  onChange={(e) => setCorrectAnswer(e.target.value)}
+                  onChange={setCorrectAnswer}
                 />
                 {!locked && (
                   <button
@@ -468,10 +451,9 @@ export function QuestionEditor({
                   </>
                 )}
               </div>
-              <DirectionalTextarea
-                className={`${styles.textarea} ${codeMode ? styles.code : ""}`}
+              <RichTextEditor
+                className={`${styles.textarea} ${styles.richPart}`}
                 value={part.prompt}
-                rows={2}
                 placeholder={t.questionEditor.partPromptPlaceholder}
                 disabled={locked}
                 onChange={(v) => updatePart(part.key, { prompt: v })}
@@ -481,13 +463,12 @@ export function QuestionEditor({
                 <span className={styles.optional}>{t.questionEditor.correctAnswerOptional}</span>
               </label>
               <div className={styles.answerRow}>
-                <textarea
-                  className={styles.textarea}
+                <RichTextEditor
+                  className={`${styles.textarea} ${styles.richPart}`}
                   value={part.correctAnswer}
-                  rows={2}
                   placeholder={t.questionEditor.correctAnswerPlaceholder}
                   disabled={locked}
-                  onChange={(e) => updatePart(part.key, { correctAnswer: e.target.value })}
+                  onChange={(v) => updatePart(part.key, { correctAnswer: v })}
                 />
                 {!locked && (
                   <button

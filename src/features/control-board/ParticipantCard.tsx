@@ -2,7 +2,9 @@ import { Fragment, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { AnswerImageThumb } from "@/components/AnswerImageThumb";
 import { ZoomableThumb } from "@/components/ZoomableThumb";
+import { RichTextView } from "@/components/richText";
 import { dir, t } from "@/i18n";
+import { confirm } from "@/components/confirm";
 import type {
   Question,
   QuestionPart,
@@ -100,7 +102,7 @@ export function ParticipantCard({
   };
 
   const remove = async () => {
-    if (!window.confirm(t.controlBoard.removeConfirm)) return;
+    if (!(await confirm(t.controlBoard.removeConfirm))) return;
     setRemoving(true);
     // The card itself disappears via the control board's realtime DELETE
     // handler; this just guards the button for the round-trip.
@@ -188,7 +190,7 @@ export function ParticipantCard({
               />
               <span className={styles.answerLabel}>{t.controlBoard.answerLabel}</span>
               {latestResponse.answer_text && (
-              <pre className={styles.answerText}>{latestResponse.answer_text}</pre>
+              <RichTextView className={styles.answerText} value={latestResponse.answer_text} />
             )}
             {latestResponse.answer_image_path && (
               <AnswerImageThumb path={latestResponse.answer_image_path} alt={t.controlBoard.answerImageAlt} />
@@ -309,7 +311,7 @@ function AttemptsTable({ attempts, isAdmin, expandedAiRequests, onToggleAiReques
             <Fragment key={a.id}>
               <tr className={styles[`attemptRow--${decision}`]}>
                 <td>
-                  {a.answer_text && <pre className={styles.attemptText}>{a.answer_text}</pre>}
+                  {a.answer_text && <RichTextView className={styles.attemptText} value={a.answer_text} />}
                   {a.answer_image_path && (
                     <AnswerImageThumb path={a.answer_image_path} alt={t.controlBoard.answerImageAlt} />
                   )}
@@ -382,7 +384,7 @@ function AttemptsTable({ attempts, isAdmin, expandedAiRequests, onToggleAiReques
 function QuestionText({ prompt, images }: { prompt: string; images: string[] }) {
   return (
     <div className={styles.questionText}>
-      <pre className={styles.questionPrompt}>{prompt}</pre>
+      <RichTextView className={styles.questionPrompt} value={prompt} />
       {images.length > 0 && (
         <div className={styles.questionImages}>
           {images.map((url, i) => (

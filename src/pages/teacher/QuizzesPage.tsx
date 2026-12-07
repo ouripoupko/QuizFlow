@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/lib/supabase";
 import { t } from "@/i18n";
+import { confirm } from "@/components/confirm";
 import { useAuthStore } from "@/store/authStore";
 import { importQuizFromFile, parseQuizExportFile } from "@/features/quiz/quizTransfer";
 import type { Quiz } from "@/types/domain";
@@ -137,8 +138,8 @@ export function QuizzesPage() {
               <button
                 type="button"
                 className="btn"
-                onClick={() => {
-                  if (window.confirm(t.quizList.deleteConfirm)) remove.mutate(quiz.id);
+                onClick={async () => {
+                  if (await confirm(t.quizList.deleteConfirm)) remove.mutate(quiz.id);
                 }}
               >
                 {t.quizList.deleteQuiz}

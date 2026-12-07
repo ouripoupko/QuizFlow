@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase";
 import { t } from "@/i18n";
+import { confirm } from "@/components/confirm";
 import styles from "./ApiKeyForm.module.scss";
 
 type Provider = "anthropic" | "openai" | "gemini";
@@ -132,8 +133,8 @@ export function ApiKeyForm() {
               type="button"
               className="btn"
               disabled={busy}
-              onClick={() => {
-                if (window.confirm(t.teacherSettings.deleteConfirm)) {
+              onClick={async () => {
+                if (await confirm(t.teacherSettings.deleteConfirm)) {
                   setFeedback(null);
                   remove.mutate();
                 }

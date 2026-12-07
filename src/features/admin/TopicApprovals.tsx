@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase";
 import { format, t } from "@/i18n";
+import { confirm } from "@/components/confirm";
 import type { TopicNode } from "@/types/domain";
 import styles from "./TopicApprovals.module.scss";
 
@@ -106,8 +107,8 @@ export function TopicApprovals() {
                   type="button"
                   className="btn"
                   disabled={isBusy(node.id)}
-                  onClick={() => {
-                    if (window.confirm(format(t.adminTopics.deleteTopicConfirm, { name: node.name }))) {
+                  onClick={async () => {
+                    if (await confirm(format(t.adminTopics.deleteTopicConfirm, { name: node.name }))) {
                       reject.mutate(node.id);
                     }
                   }}

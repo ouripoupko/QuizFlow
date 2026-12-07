@@ -54,6 +54,14 @@ const DIAGRAM_INSTRUCTIONS =
   `קווים שחורים ברורים, תוויות בגופן sans-serif בשפת השאלה, חיצים באמצעות marker. ` +
   `ללא תמונות חיצוניות, ללא סקריפטים וללא קישורים. שרטוט סכמטי ונקי — לא אמנותי.`;
 
+// The answer goes straight into the question editor's rich-text box, which
+// stores Markdown with LaTeX math (`$…$` inline, `$$…$$` on its own line) —
+// see src/components/richText/extensions.ts. Other math delimiters such as
+// \( \) would show up as raw text there.
+const ANSWER_FORMAT_NOTE =
+  `כתוב את התשובה ב-Markdown. נוסחאות, משוואות ומטריצות כתוב ב-LaTeX: בתוך שורה בין סימני $ ` +
+  `בודדים (למשל $x^2+1$), ובשורה נפרדת בין $$ ל-$$. אל תשתמש ב-\\( \\) או ב-\\[ \\].`;
+
 // Generous: an SVG can run to a few thousand tokens.
 const DIAGRAM_MAX_TOKENS = 8192;
 const TEXT_MAX_TOKENS = 512;
@@ -138,6 +146,7 @@ Deno.serve(async (req: Request) => {
         input.allow_diagram
           ? `כתוב את התשובה הנכונה לסעיף ${partNumber} בלבד.\n\n${DIAGRAM_INSTRUCTIONS}`
           : `כתוב את התשובה הנכונה לסעיף ${partNumber} בלבד. היה תמציתי וברור. החזר את התשובה בלבד, ללא הסבר.`,
+        ANSWER_FORMAT_NOTE,
       ]
       : [
         `שאלה:\n${input.question_prompt}`,
@@ -148,6 +157,7 @@ Deno.serve(async (req: Request) => {
         input.allow_diagram
           ? `כתוב את התשובה הנכונה לשאלה זו.\n\n${DIAGRAM_INSTRUCTIONS}`
           : "כתוב את התשובה הנכונה לשאלה זו. היה תמציתי וברור. החזר את התשובה בלבד, ללא הסבר.",
+        ANSWER_FORMAT_NOTE,
       ])
       .filter(Boolean)
       .join("\n\n");

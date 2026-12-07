@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { supabase } from "@/lib/supabase";
 import { formatDateTime, t } from "@/i18n";
+import { confirm } from "@/components/confirm";
 import type { QuizSession } from "@/types/domain";
 import styles from "./SessionHistory.module.scss";
 
@@ -144,8 +145,8 @@ function SessionHistoryRow({
           type="button"
           className="btn"
           disabled={remove.isPending}
-          onClick={() => {
-            if (window.confirm(t.session.deleteSessionConfirm)) remove.mutate();
+          onClick={async () => {
+            if (await confirm(t.session.deleteSessionConfirm)) remove.mutate();
           }}
         >
           {remove.isPending ? t.session.deletingSession : t.session.deleteSession}
