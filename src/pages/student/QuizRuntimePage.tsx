@@ -99,6 +99,22 @@ const KNOWN_GRADE_ERRORS: Record<string, string> = {
 // Edge Function failures surface here as a FunctionsHttpError with the JSON
 // error body tucked away in `error.context` — supabase-js does not parse it
 // into `data` for us, so we have to read the response ourselves.
+// When grading is refused because the student's login is no longer valid
+// (e.g. the laptop slept and the token couldn't be refreshed), the page signs
+// them out and ProtectedRoute sends them to sign-in, which brings them back
+// here afterwards. The unsent answer is parked in sessionStorage meanwhile.
+const draftStorageKey = (sessionId: string) => `answerDraft:${sessionId}`;
+
+interface AnswerDraft {
+  stepKey: string;
+  text: string;
+  imagePath: string | null;
+}
+
+function isUnauthorized(error: unknown): boolean {
+  return error instanceof FunctionsHttpError && error.context?.status === 401;
+}
+
 async function resolveGradeErrorMessage(error: unknown, data: unknown): Promise<string> {
   let reason: string | undefined;
   if (error instanceof FunctionsHttpError) {
@@ -387,7 +403,7 @@ export function QuizRuntimePage() {
     setGrading(true);
     setGradeError(null);
 
-    const { data, error } = await supabase.functions.invoke("grade-answer", {
+    const grade = () => supabase.functions.invoke("grade-answer", {
       body: {
         participant_id: participantId,
         question_id: currentQ.id,
@@ -398,6 +414,23 @@ export function QuizRuntimePage() {
         ...(imagePath ? { answer_image_path: imagePath } : {}),
       },
     });
+
+    let { data, error } = await grade();
+
+    // Login token rejected: refresh it once and resend. If that fails too,
+    // the session is gone — keep the answer and sign the student out.
+    if (isUnauthorized(error)) {
+      const { data: refreshed } = await supabase.auth.refreshSession();
+      if (refreshed.session) ({ data, error } = await grade());
+      if (isUnauthorized(error) || !refreshed.session) {
+        const draft: AnswerDraft = { stepKey: key, text: answerText, imagePath };
+        sessionStorage.setItem(draftStorageKey(sessionId!), JSON.stringify(draft));
+        // Local only: the server already rejects this session.
+        setGrading(false);
+        await supabase.auth.signOut({ scope: "local" });
+        return;
+      }
+    }
 
     if (error || !data || (data as { error?: string }).error) {
       setGradeError(await resolveGradeErrorMessage(error, data));
@@ -471,6 +504,24 @@ export function QuizRuntimePage() {
     // The image carries over too; the student can remove or replace it.
     setAnswerImagePath(frontierLatest.imagePath);
   }, [flowMode, grading, viewIndex, currentPosition, frontierKey, frontierLatest]);
+
+  // Restore an answer parked by a sign-out during submit (see submitAnswer).
+  // Declared after the prefill above so the unsent draft wins over it.
+  useEffect(() => {
+    // Wait for the full load: before it, frontierKey may point at question 1.
+    if (loading || !sessionId || !frontierKey || viewIndex !== currentPosition) return;
+    const raw = sessionStorage.getItem(draftStorageKey(sessionId));
+    if (!raw) return;
+    sessionStorage.removeItem(draftStorageKey(sessionId));
+    try {
+      const draft = JSON.parse(raw) as AnswerDraft;
+      if (draft.stepKey !== frontierKey) return; // the step moved on meanwhile
+      setAnswerText(draft.text);
+      setAnswerImagePath(draft.imagePath);
+    } catch {
+      // Corrupt draft: nothing to restore.
+    }
+  }, [loading, sessionId, frontierKey, viewIndex, currentPosition]);
 
   // ── Render ────────────────────────────────────────────────────────────────
   if (sessionEnded) {
