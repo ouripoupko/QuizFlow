@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { FunctionsHttpError } from "@supabase/supabase-js";
+import { FunctionsFetchError, FunctionsHttpError } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
 import { activeLocale, t } from "@/i18n";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
@@ -111,8 +111,27 @@ interface AnswerDraft {
   imagePath: string | null;
 }
 
-function isUnauthorized(error: unknown): boolean {
-  return error instanceof FunctionsHttpError && error.context?.status === 401;
+// A login problem shows up either as a 401 from grade-answer itself (token
+// well-formed but its session ended) or, when the Supabase gateway rejects
+// the token before the function runs, as a fetch error (that reply has no
+// CORS headers). A fetch error may also be a plain network drop, so this
+// only flags the request as suspect; checkLogin() decides.
+function mayBeLoginProblem(error: unknown): boolean {
+  return (
+    (error instanceof FunctionsHttpError && error.context?.status === 401) ||
+    error instanceof FunctionsFetchError
+  );
+}
+
+// Asks the auth server whether the current login still holds. "refreshed":
+// it didn't, but a token refresh fixed it. "dead": the student must sign in
+// again. "ok"/"unknown" (e.g. offline): not a login problem we can act on.
+async function checkLogin(): Promise<"ok" | "refreshed" | "dead" | "unknown"> {
+  const { error } = await supabase.auth.getUser();
+  if (!error) return "ok";
+  if (error.status !== 401 && error.status !== 403) return "unknown";
+  const { data } = await supabase.auth.refreshSession();
+  return data.session ? "refreshed" : "dead";
 }
 
 async function resolveGradeErrorMessage(error: unknown, data: unknown): Promise<string> {
@@ -417,12 +436,12 @@ export function QuizRuntimePage() {
 
     let { data, error } = await grade();
 
-    // Login token rejected: refresh it once and resend. If that fails too,
-    // the session is gone — keep the answer and sign the student out.
-    if (isUnauthorized(error)) {
-      const { data: refreshed } = await supabase.auth.refreshSession();
-      if (refreshed.session) ({ data, error } = await grade());
-      if (isUnauthorized(error) || !refreshed.session) {
+    // Possibly a rejected login: if a token refresh fixes it, resend once;
+    // if the session is gone, keep the answer and sign the student out.
+    if (mayBeLoginProblem(error)) {
+      const login = await checkLogin();
+      if (login === "refreshed") ({ data, error } = await grade());
+      if (login === "dead") {
         const draft: AnswerDraft = { stepKey: key, text: answerText, imagePath };
         sessionStorage.setItem(draftStorageKey(sessionId!), JSON.stringify(draft));
         // Local only: the server already rejects this session.

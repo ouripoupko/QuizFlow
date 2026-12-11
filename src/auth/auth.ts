@@ -39,6 +39,8 @@ export async function signInWithProvider(provider: Provider): Promise<void> {
 }
 
 export async function signOut(): Promise<void> {
-  const { error } = await supabase.auth.signOut();
+  // This device only: the default ("global") also ends the user's logins on
+  // every other device, which cut off a student mid-quiz on their laptop.
+  const { error } = await supabase.auth.signOut({ scope: "local" });
   if (error) throw error;
 }
